@@ -22,7 +22,7 @@
   "dependencies": {
     "@huggingface/transformers": "^4.3.1",
     "onnxruntime-node": "^1.30.0",
-    "opencode-shared": "github:HitalloExiled/opencode-shared#19e619288baf30eacb5a4b56517ae597e8c58e24"
+    "opencode-shared": "github:HitalloExiled/opencode-shared#2839d039f537db59e9132897b326f2461f7f81d9"
   },
   "devDependencies": {
     "@opencode-ai/plugin": "1.17.7",
@@ -32,6 +32,7 @@
     "@types/bun": "1.3.3",
     "@types/node": "24.12.2",
     "effect": "4.0.1",
+    "sass": "1.83.4",
     "solid-js": "1.9.18",
     "typescript": "5.8.2",
     "vite": "5.4.17",
