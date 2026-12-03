@@ -110,6 +110,21 @@ export async function onContext(
   // The server rebuilds `system` for every request, so the rule is re-pushed
   // on each one. It is a constant string: the head of the prompt stays
   // byte-identical and the provider's prefix cache survives.
-  event.system.push({ type: "text", text: MEMORY_ROUTING_RULE });
+  pushRoutingRule(event.system);
+}
+
+/** Pushes the constant rule; shared by the context and compaction paths. */
+export function pushRoutingRule(system: Array<{ type: "text"; text: string }>): void {
+  system.push({ type: "text", text: MEMORY_ROUTING_RULE });
+}
+
+/**
+ * Compaction variant of {@link onContext}: the compaction request is built with
+ * the same system and tools as the agent loop, so it must re-push the same
+ * constant rule. No session read and no summary capture: the summary does not
+ * exist yet.
+ */
+export function onCompaction(event: { system: Array<{ type: "text"; text: string }> }): void {
+  pushRoutingRule(event.system);
 }
 
