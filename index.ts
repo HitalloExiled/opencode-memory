@@ -12,7 +12,7 @@ import { registerCommands } from "./commands.js";
 import { MemoryRpc } from "./src/gui/contract.js";
 import { createRpcHandlers } from "./src/rpc.js";
 import { openIndex } from "./index-db.js";
-import { onContext } from "./inject.js";
+import { onCompaction, onContext } from "./inject.js";
 import { createRuntime } from "./runtime.js";
 import { ensureDataDirs } from "./storage.js";
 import { registerTools } from "./tools.js";
@@ -35,6 +35,10 @@ export default Plugin.define({
         // The summary does not exist yet; mark the session and read it on the
         // next agent-loop context.
         runtime.pendingCompactions.add(event.sessionID);
+        // The compaction request is built with the same system as the agent
+        // loop: re-push the constant rule verbatim so the head stays
+        // byte-identical (otherwise the whole prompt is re-prefilled).
+        onCompaction(event);
       }),
       ctx.session.hook("context", async (event) => {
         await onContext(ctx, runtime, { sessionID: event.sessionID, system: event.system });

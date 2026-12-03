@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import type { PluginContext } from "../context.js";
 import type { MemoryIndex } from "../index-db.js";
-import { MEMORY_ROUTING_RULE, onContext } from "../inject.js";
+import { MEMORY_ROUTING_RULE, onCompaction, onContext } from "../inject.js";
 import type { Runtime } from "../runtime.js";
 import { createRuntime } from "../runtime.js";
 
@@ -53,8 +53,14 @@ function harness(directory: string) {
     await onContext(ctx, runtime, event);
     return event.system;
   };
+  const compact = (sessionID = "ses_a"): SystemPart[] => {
+    const event = { sessionID, system: [] as SystemPart[] };
+    onCompaction(event);
+    return event.system;
+  };
   return {
     call,
+    compact,
     moveTo: (next: string) => {
       info = { projectID: next === directory ? "pTest" : "pOther", location: { directory: next } };
     },
@@ -104,5 +110,26 @@ describe("onContext", () => {
     expect(runtime.sessions.get("ses_a")?.projectID).toBe("pOther");
     // Same bytes: the prompt does not carry the directory anymore.
     expect((await call())[0]!.text).toBe(MEMORY_ROUTING_RULE);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Compaction prefix contract                                          */
+/* ------------------------------------------------------------------ */
+
+// The compaction request is built with the same system as the agent loop, so
+// it must carry the same constant rule. A missing part shifts the tools block
+// and forces a full re-prefill of the conversation.
+describe("onCompaction (prefix contract)", () => {
+  test("emits exactly the same system as onContext", async () => {
+    const { call, compact } = harness(dirA);
+    const contextSystem = await call("ses_c");
+    expect(compact("ses_c")).toEqual(contextSystem);
+  });
+
+  test("pushes only the constant rule, with no session read and no summary capture", () => {
+    const event = { sessionID: "ses_x", system: [] as SystemPart[] };
+    onCompaction(event);
+    expect(event.system).toEqual([{ type: "text", text: MEMORY_ROUTING_RULE }]);
   });
 });

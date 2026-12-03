@@ -41,7 +41,9 @@ O plugin é carregado como pacote local em `~/.config/opencode/plugins/memory`.
    **aditiva** (nunca substitui as instruções originais): consulte a memória
    antes de redescobrir algo que uma sessão anterior já achou. O texto é
    constante, então o início do prompt fica byte-idêntico e o cache de prefixo
-   do servidor sobrevive. Nenhum bloco de contexto é injetado: estado do
+   do servidor sobrevive. O mesmo vale no hook `compaction`: a regra é
+   reenviada, para a compactação reaproveitar o prefixo. Nenhum bloco de
+   contexto é injetado: estado do
    repositório não é memória, e o resumo da própria sessão já está no contexto
    ativo — o de outra sessão fica a um `memory.summaries` de distância. Nada é
    persistido.
