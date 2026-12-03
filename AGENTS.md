@@ -89,8 +89,14 @@ plugins/memory`, no new `ERROR`/`WARN`).
 `plugins/memory` is a **git submodule** (its own repo, `opencode-memory`); the
 parent `opencode-tools` tracks the pointer.
 
-1. Commit + push the **submodule first** (`plugins/memory`).
-2. Then `git add plugins/memory`, commit + push the **parent** pointer bump.
+Never commit on `main`: `git switch -c <type>/<slug>` from an up-to-date `main`,
+commit on the branch, and merge only after the user approves (`git merge
+--no-ff`). Delete the branch once merged (local and `origin`) — no dead branches.
+
+1. Commit on the **submodule** branch first (`plugins/memory`).
+2. On approval, merge/push `main` here, delete the branch; then bump the pointer
+   on a **parent** branch (`git add plugins/memory`), re-pointing at this repo's
+   new `main` tip, and merge/push the parent last.
 
 ## Live paths (debugging)
 
