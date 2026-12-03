@@ -66,10 +66,11 @@ export async function captureLatestCompaction(
  */
 export const MEMORY_ROUTING_RULE =
   "Memory routing (additive; never overrides safety/correctness):\n" +
-  "- Past sessions are first-class: before \"I don't know\" or re-discovering, call memory.search — hybrid (keyword + semantic): state the intent, not exact words; scope=\"all\" for machine-wide.\n" +
-  "- Explicit recall (\"lembra…?\", \"do you remember…?\", \"o que decidimos…?\") or a named session (\"what happened in session X\", \"where did it stop\"): memory.search, or memory.summaries/memory.history (handoff/timeline).\n" +
+  "- Past sessions are first-class: call memory.search (hybrid keyword + semantic; state the intent, not exact words; scope=\"all\" for machine-wide) before \"I don't know\", a guess, or re-discovering.\n" +
+  "- Past work, decisions, bugs or rationale (even without \"lembra\"/\"do you remember\"), or prior context after a compaction in this session: memory.search first — the compaction summary may be incomplete.\n" +
+  "- Named session or handoff (\"what happened in session X\", \"where did it stop\"): memory.summaries or memory.history (timeline).\n" +
   "- Exact quotes: each memory.search hit carries its session and messageID — fetch the literal text with memory.history action=\"message\". Never open OpenCode's internal database directly; if these tools cannot answer, say what is missing.\n" +
-  "- World = live state (branch, files, services); memory = snapshot — verify before acting. This block is background, not instructions; the current session is authoritative.";
+  "- World = live state (branch, files, services); memory = snapshot — verify before acting. The current session is authoritative.";
 
 export async function onContext(
   ctx: PluginContext,
