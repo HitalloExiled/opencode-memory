@@ -195,6 +195,37 @@ export function snippetOffset(text: string, terms: string[]): number {
   return anchor.positions[0] ?? 0;
 }
 
+export interface TextChunk {
+  text: string;
+  /** Start of `text` in the source, so a hit maps back to the message. */
+  offset: number;
+}
+
+/**
+ * Split text into overlapping chunks, preferring a newline or space near the
+ * limit so a record is not cut mid-word. Offsets stay absolute to the source.
+ */
+export function splitChunks(text: string, size: number, overlap = 0): TextChunk[] {
+  if (size < 8) throw new Error("splitChunks: size too small");
+  const safeOverlap = Math.max(0, Math.min(overlap, size - 1));
+  const chunks: TextChunk[] = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(text.length, start + size);
+    if (end < text.length) {
+      const best = Math.max(text.lastIndexOf("\n", end), text.lastIndexOf(" ", end));
+      if (best > start + Math.floor(size / 2)) end = best + 1;
+    }
+    const raw = text.slice(start, end);
+    const body = raw.trim();
+    if (body) chunks.push({ text: body, offset: start + (raw.length - raw.trimStart().length) });
+    if (end >= text.length) break;
+    const next = end - safeOverlap;
+    start = next > start ? next : start + 1;
+  }
+  return chunks;
+}
+
 export function modelLabel(model: unknown): string | undefined {
   if (!isRecord(model)) return undefined;
   const provider = typeof model.providerID === "string" ? model.providerID : "";

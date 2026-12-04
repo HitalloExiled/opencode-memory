@@ -12,7 +12,9 @@ Read `README.md` for product docs (PT-BR).
   agent-loop request (never persisted, no context block).
 - **Search** — hybrid FTS5 + local CPU embeddings over user/assistant text and
   summaries (`memory.search`, `memory.summaries`, `memory.history`) plus index
-  maintenance (`memory.index`).
+  maintenance (`memory.index`). Long messages are indexed as overlapping
+  chunks (4,000/400 by default) and deduped to one hit per message with an
+  absolute `charOffset`; the vector layer covers only the document head.
 - **GUI** — a SolidJS side panel (`./gui-experimental`).
 
 Data lives under `~/.local/share/opencode/`; nothing is written inside the

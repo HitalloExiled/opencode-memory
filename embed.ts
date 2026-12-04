@@ -15,7 +15,11 @@ import { embedDisabled, embedModelName, embedModelsDir } from "./paths.js";
 import type { IndexDoc, VectorRow } from "./types.js";
 import { clip } from "./util.js";
 
-/** Cap on the text that is embedded per document (chars, before chunking). */
+/**
+ * Cap on the text that is embedded per document (chars, before chunking).
+ * Deliberately the document head: the FTS layer chunks the full message, so
+ * deep exact values are keyword-reachable without multiplying the vector set.
+ */
 export const VECTOR_TEXT_MAX = 4096;
 
 export interface ModelSpec {

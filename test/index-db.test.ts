@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { JsonIndex, openIndex } from "../index-db.js";
 import type { MemoryIndex } from "../index-db.js";
+import { contentWindow } from "../history.js";
 import type { IndexDoc, MessageKind } from "../types.js";
 
 // /tmp is ephemeral in the agent environment: keep scratch state in the repo
@@ -113,6 +114,31 @@ test("search hits carry the match offset for a direct read", async () => {
     ]);
     const [hit] = await index.search("needle", { scope: "all", kind: "any", limit: 10 });
     expect(hit?.snippetOffset).toBe(5001);
+    await index.close();
+  });
+
+  test("chunks a long message and returns one deduped hit at the absolute offset", async () => {
+    const index = await openIndex();
+    await index.clearAll();
+    const fact = "registro quasar-70 porta 56048";
+    const text = `${"filler ".repeat(1200)}${fact}${" tail".repeat(800)}`;
+    await index.upsert([
+      { id: "deep", projectID: "pA", sessionID: "s1", messageID: "deep", kind: "user", created: 1000, text },
+    ]);
+
+    const hits = await index.search("quasar-70 porta 56048", { scope: "all", kind: "any", limit: 10 });
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.id).toBe("deep");
+    expect(hits[0]?.snippetOffset).toBe(text.indexOf("quasar-70"));
+    expect(hits[0]?.snippet).toContain("56048");
+
+    // One history read at the hit offset lands on the deep fact.
+    const [port] = await index.search("56048", { scope: "all", kind: "any", limit: 10 });
+    expect(port?.snippetOffset).toBe(text.indexOf("56048"));
+    expect(contentWindow(text, [], 2000, port?.snippetOffset).text).toContain("56048");
+
+    await index.remove(["deep"]);
+    expect(await index.search("56048", { scope: "all", kind: "any", limit: 10 })).toEqual([]);
     await index.close();
   });
 });
