@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { PluginContext } from "../context.js";
-import { extractNarrative, extractSearchText, formatMessage, formatTimeline, searchSession } from "../history.js";
+import { contentWindow, extractNarrative, extractSearchText, formatMessage, formatTimeline, searchSession } from "../history.js";
 import type { MessageLike } from "../types.js";
 
 const userMsg: MessageLike = { type: "user", id: "u1", text: "hello world", time: { created: 1000 } };
@@ -80,6 +80,28 @@ describe("formatTimeline", () => {
     const big: MessageLike = { type: "user", id: "big", text: "z".repeat(50_000), time: { created: 1 } };
     const out = formatTimeline([big], { maxTotal: 1000 });
     expect(out).toContain("timeline truncated");
+  });
+});
+
+describe("contentWindow", () => {
+  test("centers on the first query term when no offset is given", () => {
+    const text = `${"x".repeat(5000)} needle ${"y".repeat(5000)}`;
+    const win = contentWindow(text, ["needle"], 100);
+    expect(win.text).toContain("needle");
+    expect(win.start + win.text.indexOf("needle")).toBe(5001);
+  });
+
+  test("an explicit offset wins and is clamped to the text", () => {
+    expect(contentWindow("abcdef", [], 3, 2).text).toBe("cde");
+    expect(contentWindow("abcdef", [], 3, 2).offset).toBe(2);
+    expect(contentWindow("abcdef", [], 3, 999).text).toBe("def");
+  });
+
+  test("a window covers a hit found by the search offset", () => {
+    const text = `${"x".repeat(5000)} needle ${"y".repeat(5000)}`;
+    const at = text.indexOf("needle");
+    const win = contentWindow(text, [], 2000, at);
+    expect(win.text.startsWith("needle")).toBe(true);
   });
 });
 

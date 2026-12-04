@@ -40,8 +40,8 @@ dist/gui-experimental.cjs  BUILT GUI artifact (gitignored)
   official `ctx.client.*` APIs only.
 - **Do not write data inside the repo.** Models, indexes and summaries go under
   the OpenCode data dir.
-- **Notes are another layer.** This plugin never reads `notes.db`; the notes
-  plugin injects its own `<notes-context>`.
+- **Self-contained.** This plugin injects only its own routing rule and never
+  reads data from another layer.
 - **Tool descriptions fit the Code Mode catalog budget.** The catalog truncates
   a description around 119 characters, so keep it ≤110 with the load-bearing
   sentence first; parameter descriptions stay ≤6 words. `test/tools.test.ts`

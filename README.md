@@ -47,8 +47,13 @@ O plugin é carregado como pacote local em `~/.config/opencode/plugins/memory`.
    repositório não é memória, e o resumo da própria sessão já está no contexto
    ativo — o de outra sessão fica a um `memory.summaries` de distância. Nada é
    persistido.
-   **Notas são outra camada:** o plugin `notes` injeta o próprio bloco
-   `<notes-context>` e a própria regra; este plugin nunca lê `notes.db`.
+   **Autossuficiente:** este plugin injeta apenas a própria regra e nunca lê
+   dados de outras camadas.
+   **Resumo é índice, não a conversa:** depois de uma compactação, o resumo
+   orienta, mas um detalhe que só aparece nele (ID, nome, caminho, porta, data)
+   deve ser confirmado na fonte com `memory.search` + `memory.history
+   action="message"`. Busca sem resultado significa "ainda não encontrado", não
+   "não existe" — sem a fonte, o correto é dizer que não foi possível verificar.
 3. **Permite busca cross-sessão.** Um índice derivado (SQLite FTS5, com
    fallback `LIKE` e, por último, JSON) guarda apenas texto de usuário, texto
    de assistente e resumos — nunca reasoning, nunca chamadas de tool. A busca
@@ -59,7 +64,12 @@ O plugin é carregado como pacote local em `~/.config/opencode/plugins/memory`.
    só acontece quando alguém busca, e só processa sessões/mensagens novas
    desde a última vez. `scope=all` busca o que já está indexado + todos os
    resumos em disco; para indexar todos os projetos manualmente, use
-   `memory.index action="index-all"` (ou `/index-all`).
+   `memory.index action="index-all"` (ou `/index-all`). Cada hit traz o
+   `charOffset` do primeiro termo encontrado, então a leitura da mensagem fonte
+   começa direto no trecho. O texto indexado por documento é limitado a
+   `MEMORY_INDEX_TEXT_MAX` (16.000 caracteres por padrão): um detalhe além desse
+   corte não aparece na busca, mas `memory.history action="message"` pagina a
+   mensagem inteira.
 4. **Oferece um painel lateral (GUI).** A aba **Memória** busca conversas
    passadas, agrupa os resultados por sessão e abre a conversa completa com
    scroll infinito. Um toggle restringe a busca ao projeto da sessão atual;
@@ -172,7 +182,6 @@ npm run gui:build      # dist/gui-experimental.cjs
 `/index-all` (indexa todos os projetos; `/index-all rebuild` para rebuild
 completo) e `/recall <algo>` (busca forçada no índice de conversas; cada hit com
 sua fonte — sessão + timestamp). Cada um é um atalho que chama as tools acima.
-Comandos de notas (`/pin`, `/unpin`) pertencem ao plugin `notes`.
 
 ## Variáveis de ambiente
 

@@ -12,7 +12,7 @@ import { backfillProject, indexSummaryFiles } from "../indexer.js";
 import { embedDisabled } from "../paths.js";
 import type { Runtime } from "../runtime.js";
 import type { MessageKind, SearchHit } from "../types.js";
-import { fmtDate, normalizeWhitespace, snippet, tokenize } from "../util.js";
+import { fmtDate, normalizeWhitespace, snippet, snippetOffset, tokenize } from "../util.js";
 
 export interface SearchMemoryOptions {
   projectID?: string | undefined;
@@ -127,6 +127,7 @@ export async function searchMemory(runtime: Runtime, options: SearchMemoryOption
           ...doc,
           rank: byFts.get(entry.id)?.rank ?? 0,
           snippet: snippet(doc.text, terms),
+          snippetOffset: snippetOffset(doc.text, terms),
           via: entry.via,
         };
       })
@@ -156,9 +157,10 @@ export function formatSearchHits(hits: SearchHit[], sessionID?: string): string[
         ? "user"
         : [hit.agent, hit.model ? `(${hit.model})` : ""].filter(Boolean).join(" ");
     const messageID = hit.messageID ?? hit.id;
+    const offset = hit.snippetOffset && hit.snippetOffset > 0 ? ` · charOffset ${hit.snippetOffset}` : "";
     return (
       `- **${fmtDate(hit.created)}** · ${hit.kind}` +
-      `${by ? ` · by: ${by}` : ""} · via: ${hit.via ?? "fts"} · ${session} · \`${messageID}\`` +
+      `${by ? ` · by: ${by}` : ""} · via: ${hit.via ?? "fts"} · ${session} · \`${messageID}\`${offset}` +
       `${hit.title ? ` — ${hit.title}` : ""}` +
       `\n  ${normalizeWhitespace(hit.snippet)}`
     );

@@ -77,30 +77,95 @@ export function tokenize(text: string): string[] {
   return out;
 }
 
+const WORD = "[\\p{L}\\p{N}_]";
+
 /**
- * Window(s) around the occurrences of any query term, useful for compact
- * search results. Up to `maxWindows` non-overlapping windows, each `width`
- * characters centered on a cluster of occurrences; clusters that overlap
- * merge into one window. With no occurrence the beginning of the text is
- * returned instead.
+ * Occurrences of a term as a whole token, so a short numeric term such as "08"
+ * does not match inside "2028". Falls back to substring matching when the term
+ * only appears inside a larger token (the LIKE index can surface those).
+ */
+function termPositions(text: string, term: string): number[] {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?<!${WORD})${escaped}(?!${WORD})`, "giu");
+  const positions: number[] = [];
+  for (const match of text.matchAll(re)) positions.push(match.index ?? 0);
+  if (positions.length > 0) return positions;
+  const lower = text.toLocaleLowerCase();
+  let from = 0;
+  for (;;) {
+    const at = lower.indexOf(term, from);
+    if (at < 0) break;
+    positions.push(at);
+    from = at + Math.max(1, term.length);
+  }
+  return positions;
+}
+
+function escapeRe(term: string): string {
+  return term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Occurrences of adjacent query terms as one phrase, allowing the separators a
+ * tokenizer drops: "quasar-07" and "quasar 07" both match ["quasar", "07"].
+ */
+function phrasePositions(text: string, terms: string[]): number[] {
+  const pattern = terms.map(escapeRe).join("[\\s\\-_./]?");
+  const re = new RegExp(`(?<!${WORD})${pattern}(?!${WORD})`, "giu");
+  const positions: number[] = [];
+  for (const match of text.matchAll(re)) positions.push(match.index ?? 0);
+  return positions;
+}
+
+interface Anchor {
+  positions: number[];
+  length: number;
+}
+
+/**
+ * Anchor for a snippet: the rarest unit in the text, where a unit is a whole
+ * query term or an adjacent phrase. Phrases are considered so a hyphenated
+ * identifier split by the tokenizer ("quasar", "07") is still seen as the one
+ * rare "quasar-07". Ties go to the longer unit. With no occurrence, undefined.
+ */
+function anchorPositions(text: string, terms: string[]): Anchor | undefined {
+  let best: Anchor | undefined;
+  const consider = (positions: number[], length: number) => {
+    if (positions.length === 0) return;
+    if (
+      !best ||
+      positions.length < best.positions.length ||
+      (positions.length === best.positions.length && length > best.length)
+    ) {
+      best = { positions, length };
+    }
+  };
+  for (const term of terms) {
+    if (term) consider(termPositions(text, term), term.length);
+  }
+  for (let size = 2; size <= Math.min(3, terms.length); size++) {
+    for (let i = 0; i + size <= terms.length; i++) {
+      const slice = terms.slice(i, i + size);
+      if (slice.some((term) => !term)) continue;
+      consider(phrasePositions(text, slice), slice.join(" ").length);
+    }
+  }
+  return best;
+}
+
+/**
+ * Window(s) around the occurrences of the most specific query term, useful for
+ * compact search results. Up to `maxWindows` non-overlapping windows, each
+ * `width` characters centered on a cluster of occurrences; clusters that
+ * overlap merge into one window. With no occurrence the beginning of the text
+ * is returned instead.
  */
 export function snippet(text: string, terms: string[], width = 260, maxWindows = 1): string {
   const flat = normalizeWhitespace(text);
   if (!flat) return "";
-  const lower = flat.toLocaleLowerCase();
-  const positions: number[] = [];
-  for (const term of terms) {
-    if (!term) continue;
-    let from = 0;
-    for (;;) {
-      const at = lower.indexOf(term, from);
-      if (at < 0) break;
-      positions.push(at);
-      from = at + Math.max(1, term.length);
-    }
-  }
-  if (positions.length === 0) return clip(flat, width);
-  positions.sort((a, b) => a - b);
+  const anchor = anchorPositions(flat, terms);
+  if (!anchor) return clip(flat, width);
+  const positions = anchor.positions;
   const half = Math.floor(width / 2);
   const windows: Array<[number, number]> = [];
   for (const at of positions) {
@@ -117,6 +182,17 @@ export function snippet(text: string, terms: string[], width = 260, maxWindows =
   return windows
     .map(([s, e]) => `${s > 0 ? "…" : ""}${flat.slice(s, e)}${e < flat.length ? "…" : ""}`)
     .join("  …  ");
+}
+
+/**
+ * Offset of the most specific matching term in the original text, so a caller
+ * can jump straight to it instead of paging from the start. Returns 0 when
+ * nothing matches (the head is the fallback).
+ */
+export function snippetOffset(text: string, terms: string[]): number {
+  const anchor = anchorPositions(text, terms);
+  if (!anchor) return 0;
+  return anchor.positions[0] ?? 0;
 }
 
 export function modelLabel(model: unknown): string | undefined {

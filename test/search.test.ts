@@ -114,6 +114,16 @@ describe("formatSearchHits", () => {
     const [line] = formatSearchHits([hit({ id: "doc1", messageID: undefined })], "s1");
     expect(line).toContain("`doc1`");
   });
+
+  test("prints the charOffset so the source read can jump to the hit", () => {
+    const [line] = formatSearchHits([hit({ snippetOffset: 1234 })], "s1");
+    expect(line).toContain("charOffset 1234");
+  });
+
+  test("omits charOffset when the hit is at the start or unknown", () => {
+    expect(formatSearchHits([hit({ snippetOffset: 0 })], "s1")[0]).not.toContain("charOffset");
+    expect(formatSearchHits([hit({ snippetOffset: undefined })], "s1")[0]).not.toContain("charOffset");
+  });
 });
 
 describe("searchMemory date window", () => {

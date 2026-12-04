@@ -8,8 +8,9 @@ describe("MEMORY_ROUTING_RULE", () => {
     expect(MEMORY_ROUTING_RULE).toContain("memory.search");
   });
 
-  test("stays inside the memory layer: it never mentions notes", () => {
-    expect(MEMORY_ROUTING_RULE.toLowerCase()).not.toContain("notes");
+  test("stays inside the memory layer", () => {
+    expect(MEMORY_ROUTING_RULE).not.toMatch(/notes?/i);
+    expect(MEMORY_ROUTING_RULE.toLowerCase()).not.toContain("notes.search");
   });
 
   test("routes exact quotes through the tools and forbids the internal database", () => {

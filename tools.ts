@@ -91,7 +91,7 @@ export async function registerTools(ctx: PluginContext, runtime: Runtime) {
   return ctx.tool.transform((editor) => {
     // Namespaced tools (memory.search / memory.summaries / memory.history),
     // matching the built-in browser.* pattern: one "memory" group in the
-    // catalog, no collision with other tool families (notes_*, sandbox_*).
+    // catalog, no collision with other tool families (for example, sandbox_*).
     // editor.namespace() only labels the group (its description shows in the
     // catalog); the per-tool options.namespace is what actually prefixes the
     // qualified name (tools.memory.*) in Code Mode.
@@ -157,7 +157,7 @@ export async function registerTools(ctx: PluginContext, runtime: Runtime) {
         const lines = formatSearchHits(hits, context.sessionID);
         const next = result.hasMore
           ? `> More hits: call again with offset=${offset + limit}.`
-          : "Read more with memory.summaries (summaries) or memory.history (full messages).";
+          : "Read more with memory.summaries (summaries) or memory.history (full messages; pass the hit's charOffset to jump to it).";
         return {
           content:
             `${hits.length} match(es) for "${query}" (scope: ${scope}).\n\n${lines.join("\n")}` +
