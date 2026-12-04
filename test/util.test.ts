@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { clip, fmtDate, normalizeWhitespace, parseDateBound, safeFilename, snippet, snippetOffset, timeMs, tokenize } from "../util.js";
+import { clip, fmtDate, normalizeWhitespace, parseDateBound, safeFilename, snippet, snippetOffset, splitChunks, timeMs, tokenize } from "../util.js";
 
 describe("tokenize", () => {
   test("lowercases, dedupes and drops one-character terms", () => {
@@ -121,6 +121,32 @@ describe("parseDateBound", () => {
     expect(parseDateBound("2026-11-01T12:00:00Z", "end")).toBe(Date.parse("2026-11-01T12:00:00Z"));
     expect(parseDateBound("not a date", "start")).toBeUndefined();
     expect(parseDateBound("   ", "start")).toBeUndefined();
+  });
+});
+
+describe("splitChunks", () => {
+  test("splits with overlap and keeps absolute offsets", () => {
+    const text = "aaaa bbbb cccc dddd eeee ffff";
+    const chunks = splitChunks(text, 12, 4);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      expect(text.slice(chunk.offset, chunk.offset + chunk.text.length)).toBe(chunk.text);
+      expect(chunk.text.length).toBeLessThanOrEqual(12);
+    }
+    expect(chunks[0]?.text).toBe("aaaa bbbb");
+    expect(chunks[1]?.offset).toBeLessThan(chunks[0]!.offset + chunks[0]!.text.length);
+  });
+
+  test("returns nothing for blank text and one chunk for a short body", () => {
+    expect(splitChunks("   ", 10, 2)).toEqual([]);
+    expect(splitChunks("short", 10, 2)).toEqual([{ text: "short", offset: 0 }]);
+  });
+
+  test("prefers a newline near the limit", () => {
+    const text = `${"x".repeat(8)}\n${"y".repeat(8)}`;
+    const chunks = splitChunks(text, 12, 0);
+    expect(chunks[0]?.text).toBe("xxxxxxxx");
+    expect(chunks[1]).toEqual({ text: "yyyyyyyy", offset: 9 });
   });
 });
 

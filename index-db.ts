@@ -6,10 +6,10 @@
 
 import { chmod, readFile, rename } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { indexTextMax, indexPath, jsonIndexPath } from "./paths.js";
+import { indexChunkChars, indexChunkOverlap, indexTextMax, indexPath, jsonIndexPath } from "./paths.js";
 import type { IndexDoc, IndexState, MessageKind, SearchHit, VectorRow, VectorState } from "./types.js";
 import { ensureDataDirs, atomicWrite } from "./storage.js";
-import { clip, snippet, snippetOffset, tokenize } from "./util.js";
+import { clip, snippet, snippetOffset, splitChunks, tokenize } from "./util.js";
 
 export interface SearchOptions {
   projectID?: string;
@@ -99,6 +99,16 @@ function hitFrom(doc: IndexDoc, rank: number, terms: string[]): SearchHit {
   return { ...doc, rank, snippet: snippet(doc.text, terms), snippetOffset: snippetOffset(doc.text, terms) };
 }
 
+/** A chunk hit maps back to the message: the snippet offset is absolute. */
+function hitFromChunk(doc: IndexDoc, rank: number, terms: string[], chunkText: string, chunkOffset: number): SearchHit {
+  return {
+    ...doc,
+    rank,
+    snippet: snippet(chunkText, terms) || snippet(doc.text, terms),
+    snippetOffset: chunkOffset + snippetOffset(chunkText, terms),
+  };
+}
+
 class SqliteIndex implements MemoryIndex {
   readonly backend: "sqlite-fts5" | "sqlite-like";
   readonly error?: string;
@@ -152,13 +162,74 @@ class SqliteIndex implements MemoryIndex {
     }
     this.fts = true;
     try {
-      this.db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(text, tokenize='unicode61 remove_diacritics 2')");
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS chunks (
+          rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+          doc_id TEXT NOT NULL,
+          chunk INTEGER NOT NULL,
+          offset INTEGER NOT NULL,
+          text TEXT NOT NULL,
+          UNIQUE (doc_id, chunk)
+        );
+        CREATE INDEX IF NOT EXISTS chunks_doc ON chunks(doc_id);
+        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(text, tokenize='unicode61 remove_diacritics 2');
+      `);
     } catch (error) {
       this.fts = false;
       this.error = `FTS5 unavailable; using LIKE (${error instanceof Error ? error.message : String(error)})`;
       console.error(`[memory] ${this.error}`);
     }
+    if (this.fts) this.migrateChunks();
     this.backend = this.fts ? "sqlite-fts5" : "sqlite-like";
+  }
+
+  /**
+   * Build chunks for documents indexed before chunking existed (and rebuild
+   * them when the chunk geometry changes). Sessions that hit the old 16K text
+   * cap are marked stale so the lazy backfill re-reads their full source.
+   */
+  private migrateChunks(): void {
+    const key = `${indexChunkChars()}:${indexChunkOverlap()}`;
+    const stored = this.db.query("SELECT value FROM meta WHERE key = 'chunk_version'").get() as { value: string } | null;
+    if (stored?.value === key) return;
+    const firstRun = stored === null;
+    const rows = this.db.query("SELECT id, text FROM documents").all() as Array<{ id: string; text: string }>;
+    const work = () => {
+      for (const row of rows) this.syncChunks(row.id, row.text, false);
+      if (firstRun) {
+        this.db
+          .query(
+            "UPDATE sessions_indexed SET updated_at = 0 WHERE session_id IN (SELECT DISTINCT session_id FROM documents WHERE length(text) >= 16000)",
+          )
+          .run();
+      }
+      this.db
+        .query("INSERT INTO meta (key, value) VALUES ('chunk_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+        .run(key);
+    };
+    this.db.transaction(work)();
+    // The per-document FTS table is replaced by chunks_fts.
+    this.db.exec("DROP TABLE IF EXISTS documents_fts");
+  }
+
+  /** Replace a document's chunk rows (and their FTS entries). */
+  private syncChunks(docID: string, text: string, transactional = true): void {
+    if (!this.fts) return;
+    const write = () => {
+      const rowids = this.db.query("SELECT rowid FROM chunks WHERE doc_id = ?").all(docID) as Array<{ rowid: number }>;
+      const delFts = this.db.query("DELETE FROM chunks_fts WHERE rowid = ?");
+      for (const row of rowids) delFts.run(Number(row.rowid));
+      this.db.query("DELETE FROM chunks WHERE doc_id = ?").run(docID);
+      const insert = this.db.query("INSERT INTO chunks (doc_id, chunk, offset, text) VALUES (?, ?, ?, ?)");
+      const last = this.db.query("SELECT last_insert_rowid() AS id");
+      const fts = this.db.query("INSERT INTO chunks_fts (rowid, text) VALUES (?, ?)");
+      splitChunks(text, indexChunkChars(), indexChunkOverlap()).forEach((chunk, index) => {
+        insert.run(docID, index, chunk.offset, chunk.text);
+        fts.run(Number((last.get() as { id: number }).id), chunk.text);
+      });
+    };
+    if (transactional) this.db.transaction(write)();
+    else write();
   }
 
   async upsert(input: IndexDoc[]): Promise<void> {
@@ -172,19 +243,13 @@ class SqliteIndex implements MemoryIndex {
     const update = this.db.query(
       "UPDATE documents SET project_id = ?, session_id = ?, message_id = ?, kind = ?, created = ?, title = ?, agent = ?, model = ?, text = ? WHERE rowid = ?",
     );
-    const lastRow = this.db.query("SELECT last_insert_rowid() AS id");
-    const ftsInsert = this.db.query("INSERT INTO documents_fts(rowid, text) VALUES (?, ?)");
-    const ftsDelete = this.db.query("DELETE FROM documents_fts WHERE rowid = ?");
-
     const work = () => {
       for (const doc of docs) {
         const text = clip(doc.text, max, "");
         if (!text) continue;
         const title = doc.title ? clip(doc.title, 300, "") : null;
         const existing = get.get(doc.id) as { rowid: number } | null;
-        let rowid: number;
         if (existing) {
-          rowid = Number(existing.rowid);
           update.run(
             doc.projectID,
             doc.sessionID,
@@ -195,12 +260,8 @@ class SqliteIndex implements MemoryIndex {
             doc.agent ?? null,
             doc.model ?? null,
             text,
-            rowid,
+            Number(existing.rowid),
           );
-          if (this.fts) {
-            ftsDelete.run(rowid);
-            ftsInsert.run(rowid, text);
-          }
         } else {
           insert.run(
             doc.id,
@@ -214,9 +275,8 @@ class SqliteIndex implements MemoryIndex {
             doc.model ?? null,
             text,
           );
-          rowid = Number((lastRow.get() as { id: number }).id);
-          if (this.fts) ftsInsert.run(rowid, text);
         }
+        this.syncChunks(doc.id, text, false);
       }
     };
 
@@ -255,7 +315,7 @@ class SqliteIndex implements MemoryIndex {
     if (terms.length === 0) return [];
     if (!this.fts) return this.likeSearch(terms, options);
     const ftsQuery = terms.map((term) => `"${term.replace(/"/g, '""')}"`).join(" OR ");
-    const clauses = ["documents_fts MATCH ?"];
+    const clauses = ["chunks_fts MATCH ?"];
     const params: unknown[] = [ftsQuery];
     if (options.scope === "project") {
       if (!options.projectID) return [];
@@ -270,17 +330,31 @@ class SqliteIndex implements MemoryIndex {
     windowClauses(options, "d.created", clauses, params);
     params.push(Math.max(1, options.limit));
     try {
+      // One hit per message: rank the best chunk per document, then fuse.
       const rows = this.db
         .query(
-          `SELECT d.id, d.project_id, d.session_id, d.message_id, d.kind, d.created, d.title, d.agent, d.model, d.text,
-                  bm25(documents_fts) AS rank
-           FROM documents_fts f JOIN documents d ON d.rowid = f.rowid
-           WHERE ${clauses.join(" AND ")}
-           ORDER BY rank ASC, d.created DESC
-           LIMIT ?`,
+          `WITH matched AS (
+             SELECT d.id, d.project_id, d.session_id, d.message_id, d.kind, d.created, d.title, d.agent, d.model, d.text,
+                    c.offset AS chunk_offset, c.text AS chunk_text, bm25(chunks_fts) AS rank
+             FROM chunks_fts f
+             JOIN chunks c ON c.rowid = f.rowid
+             JOIN documents d ON d.id = c.doc_id
+             WHERE ${clauses.join(" AND ")}
+           ), ranked AS (
+             SELECT *, ROW_NUMBER() OVER (PARTITION BY id ORDER BY rank ASC) AS rn FROM matched
+           )
+           SELECT * FROM ranked WHERE rn = 1 ORDER BY rank ASC, created DESC LIMIT ?`,
         )
         .all(...params) as any[];
-      return rows.map((row) => hitFrom(fromRow(row), Number(row.rank ?? 0), terms));
+      return rows.map((row) =>
+        hitFromChunk(
+          fromRow(row),
+          Number(row.rank ?? 0),
+          terms,
+          String(row.chunk_text ?? ""),
+          Number(row.chunk_offset ?? 0),
+        ),
+      );
     } catch (error) {
       console.error(`[memory] FTS query failed, falling back to LIKE: ${error instanceof Error ? error.message : String(error)}`);
       return this.likeSearch(terms, options);
@@ -323,15 +397,11 @@ class SqliteIndex implements MemoryIndex {
     if (ids.length === 0) return;
     const select = this.db.query("SELECT rowid FROM documents WHERE id = ?");
     const delDoc = this.db.query("DELETE FROM documents WHERE id = ?");
-    const delFts = this.db.query("DELETE FROM documents_fts WHERE rowid = ?");
     const delVec = this.db.query("DELETE FROM embeddings WHERE doc_id = ?");
     const work = () => {
       for (const id of ids) {
-        const row = select.get(id) as { rowid: number } | null;
-        if (row) {
-          if (this.fts) delFts.run(Number(row.rowid));
-          delDoc.run(id);
-        }
+        if (this.fts) this.syncChunks(id, "", false);
+        if (select.get(id)) delDoc.run(id);
         // Vectors are dropped unconditionally: an orphan vector set is
         // never useful, even if the document row is already gone.
         delVec.run(id);
@@ -341,10 +411,15 @@ class SqliteIndex implements MemoryIndex {
   }
 
   async clearProject(projectID: string): Promise<void> {
-    const rows = this.db.query("SELECT rowid FROM documents WHERE project_id = ?").all(projectID) as Array<{ rowid: number }>;
     if (this.fts) {
-      const del = this.db.query("DELETE FROM documents_fts WHERE rowid = ?");
-      for (const row of rows) del.run(Number(row.rowid));
+      const rows = this.db
+        .query(
+          "SELECT rowid FROM chunks WHERE doc_id IN (SELECT id FROM documents WHERE project_id = ?)",
+        )
+        .all(projectID) as Array<{ rowid: number }>;
+      const delFts = this.db.query("DELETE FROM chunks_fts WHERE rowid = ?");
+      for (const row of rows) delFts.run(Number(row.rowid));
+      this.db.query("DELETE FROM chunks WHERE doc_id IN (SELECT id FROM documents WHERE project_id = ?)").run(projectID);
     }
     this.db.query("DELETE FROM documents WHERE project_id = ?").run(projectID);
     this.db.query("DELETE FROM sessions_indexed WHERE project_id = ?").run(projectID);
@@ -352,7 +427,10 @@ class SqliteIndex implements MemoryIndex {
   }
 
   async clearAll(): Promise<void> {
-    if (this.fts) this.db.exec("DELETE FROM documents_fts");
+    if (this.fts) {
+      this.db.exec("DELETE FROM chunks_fts");
+      this.db.exec("DELETE FROM chunks");
+    }
     this.db.exec("DELETE FROM documents");
     this.db.exec("DELETE FROM sessions_indexed");
     this.db.exec("DELETE FROM embeddings");

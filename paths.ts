@@ -50,9 +50,23 @@ export function summaryKeep(): number {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 20;
 }
 
+/** Maximum narrative text stored (and chunked) per document. */
 export function indexTextMax(): number {
-  const value = Number(process.env.MEMORY_INDEX_TEXT_MAX ?? "16000");
-  return Number.isFinite(value) && value > 1000 ? Math.floor(value) : 16000;
+  const value = Number(process.env.MEMORY_INDEX_TEXT_MAX ?? "128000");
+  return Number.isFinite(value) && value > 1000 ? Math.floor(value) : 128000;
+}
+
+/** Characters per FTS chunk; a long message is indexed as several chunks. */
+export function indexChunkChars(): number {
+  const value = Number(process.env.MEMORY_INDEX_CHUNK ?? "4000");
+  return Number.isFinite(value) && value >= 500 ? Math.floor(value) : 4000;
+}
+
+/** Overlap between adjacent chunks so a fact on the boundary stays whole. */
+export function indexChunkOverlap(): number {
+  const value = Number(process.env.MEMORY_INDEX_OVERLAP ?? "400");
+  const overlap = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 400;
+  return Math.min(overlap, Math.floor(indexChunkChars() / 2));
 }
 
 export function backfillSessionLimit(): number {

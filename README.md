@@ -66,10 +66,13 @@ O plugin é carregado como pacote local em `~/.config/opencode/plugins/memory`.
    resumos em disco; para indexar todos os projetos manualmente, use
    `memory.index action="index-all"` (ou `/index-all`). Cada hit traz o
    `charOffset` do primeiro termo encontrado, então a leitura da mensagem fonte
-   começa direto no trecho. O texto indexado por documento é limitado a
-   `MEMORY_INDEX_TEXT_MAX` (16.000 caracteres por padrão): um detalhe além desse
-   corte não aparece na busca, mas `memory.history action="message"` pagina a
-   mensagem inteira.
+   começa direto no trecho. Mensagens longas são fatiadas em chunks de 4.000
+   caracteres com 400 de sobreposição (até `MEMORY_INDEX_TEXT_MAX`, 128.000 por
+   padrão) e a busca devolve no máximo um hit por mensagem, com o offset
+   absoluto do melhor chunk. A camada semântica cobre só o início do documento
+   (`VECTOR_TEXT_MAX`, 4.096): um detalhe profundo é encontrado por
+   palavra-chave, e `memory.history action="message"` pagina a mensagem
+   inteira.
 4. **Oferece um painel lateral (GUI).** A aba **Memória** busca conversas
    passadas, agrupa os resultados por sessão e abre a conversa completa com
    scroll infinito. Um toggle restringe a busca ao projeto da sessão atual;
@@ -189,7 +192,9 @@ sua fonte — sessão + timestamp). Cada um é um atalho que chama as tools acim
 |---|---|---|
 | `MEMORY_DATA_DIR` | raiz de dados do plugin (sobrepõe XDG) | `$XDG_DATA_HOME/opencode/memory` |
 | `MEMORY_SUMMARY_KEEP` | quantos resumos manter por projeto (os mais antigos são podados, do disco e do índice, quando um novo resumo é capturado — nunca na path de leitura) | `20` |
-| `MEMORY_INDEX_TEXT_MAX` | teto de caracteres de texto indexado por documento | — |
+| `MEMORY_INDEX_TEXT_MAX` | teto de caracteres de texto guardado/indexado por documento | `128000` |
+| `MEMORY_INDEX_CHUNK` | caracteres por chunk do índice FTS (mínimo 500) | `4000` |
+| `MEMORY_INDEX_OVERLAP` | sobreposição entre chunks adjacentes (limitada a metade do chunk) | `400` |
 | `MEMORY_BACKFILL_SESSIONS` | teto de sessões processadas por backfill | — |
 | `MEMORY_BACKFILL_MESSAGES` | teto de mensagens processadas por sessão no backfill | — |
 | `MEMORY_EMBED_MODEL` | modelo de embedding local da camada semântica (`minilm-qint8` ou `e5-large-qint8`); trocar o modelo invalida os vetores antigos | `minilm-qint8` |
