@@ -22,8 +22,8 @@ export async function ensureDataDirs(): Promise<void> {
 /**
  * One-time move of data from the pre-rename root
  * (~/.local/share/opencode/agent-toolbelt) into the memory root
- * (~/.local/share/opencode/memory). The memory root already holds the notes
- * DB, so "already has data" means the plugin's own markers (index.db or
+ * (~/.local/share/opencode/memory). The memory root may already hold other
+ * files, so "already has data" means the plugin's own markers (index.db or
  * compactions/), not the directory itself. Skips when an explicit
  * MEMORY_DATA_DIR override is set.
  */
@@ -37,8 +37,8 @@ async function migrateLegacyDataDir(): Promise<void> {
   try {
     await rename(from, to);
   } catch {
-    // Rename fails when the new root already exists (notes.db) or the old
-    // dir sits on a read-only mount; merge instead.
+    // Rename fails when the new root already exists or the old dir sits on a
+    // read-only mount; merge instead.
     try {
       await cp(from, to, { recursive: true });
       await rm(from, { recursive: true, force: true }).catch(() => undefined);
@@ -48,7 +48,7 @@ async function migrateLegacyDataDir(): Promise<void> {
   }
 }
 
-/** The plugin's own marker files (the notes DB also lives in the new root). */
+/** The plugin's own marker files, so a shared root is not mistaken for this plugin's data. */
 async function hasPluginData(dir: string): Promise<boolean> {
   return (await fileExists(join(dir, "index.db"))) || (await fileExists(join(dir, "compactions")));
 }

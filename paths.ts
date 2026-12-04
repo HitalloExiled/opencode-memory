@@ -7,8 +7,7 @@ import { safeFilename } from "./util.js";
 export function dataRoot(): string {
   const override = process.env.MEMORY_DATA_DIR?.trim();
   if (override) return override;
-  // Shared with the notes DB ($XDG_DATA_HOME/opencode/memory/notes.db): the
-  // memory root holds all durable memory of the agent.
+  // One data root for the whole memory layer; other files may share it.
   return join(opencodeDataDir(), "memory");
 }
 
