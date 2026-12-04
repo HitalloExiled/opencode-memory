@@ -73,6 +73,8 @@ export interface IndexDoc {
 
 export interface SearchHit extends IndexDoc {
   snippet: string;
+  /** Offset of the first matched term in the source text (for charOffset). */
+  snippetOffset?: number;
   rank: number;
   /** Which layer(s) surfaced the hit in hybrid search. */
   via?: "fts" | "vec" | "fts+vec";

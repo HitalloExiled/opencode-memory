@@ -105,6 +105,16 @@ describe("SqliteIndex", () => {
 
     await index.close();
   });
+test("search hits carry the match offset for a direct read", async () => {
+    const index = await openIndex();
+    await index.clearAll();
+    await index.upsert([
+      { id: "long", projectID: "pA", sessionID: "s1", messageID: "long", kind: "user", created: 1000, text: `${"x".repeat(5000)} needle` },
+    ]);
+    const [hit] = await index.search("needle", { scope: "all", kind: "any", limit: 10 });
+    expect(hit?.snippetOffset).toBe(5001);
+    await index.close();
+  });
 });
 
 describe("JsonIndex", () => {

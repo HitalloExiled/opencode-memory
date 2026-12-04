@@ -79,7 +79,7 @@ const COMMANDS: Definition[] = [
       return [
         `Force a memory search for "${q}" — do not answer from context alone; query the conversation memory:`,
         `1. Cross-session index (what was said/done in past sessions): call memory.search with query="${q}", scope="project"; if nothing is found, retry with scope="all".`,
-        "2. Take a hit's sessionID and messageID to memory.history with action=\"message\"; add charOffset/charLimit only to widen a truncated quote.",
+        "2. Take a hit's sessionID and messageID to memory.history with action=\"message\"; pass the hit's charOffset (or a query) to open the window around the detail, and charLimit to widen it.",
         '3. For a specific session\'s timeline: memory.history with action="read" (it returns a cursor), or action="search" to find the moment inside it.',
         "Report every hit with its source (session id + timestamp). If nothing is found, say so explicitly — it may predate the index (mention memory.index action=\"index-all\").",
       ].join("\n");

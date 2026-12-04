@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { indexTextMax, indexPath, jsonIndexPath } from "./paths.js";
 import type { IndexDoc, IndexState, MessageKind, SearchHit, VectorRow, VectorState } from "./types.js";
 import { ensureDataDirs, atomicWrite } from "./storage.js";
-import { clip, snippet, tokenize } from "./util.js";
+import { clip, snippet, snippetOffset, tokenize } from "./util.js";
 
 export interface SearchOptions {
   projectID?: string;
@@ -96,7 +96,7 @@ function dedupe(docs: IndexDoc[]): IndexDoc[] {
 }
 
 function hitFrom(doc: IndexDoc, rank: number, terms: string[]): SearchHit {
-  return { ...doc, rank, snippet: snippet(doc.text, terms) };
+  return { ...doc, rank, snippet: snippet(doc.text, terms), snippetOffset: snippetOffset(doc.text, terms) };
 }
 
 class SqliteIndex implements MemoryIndex {

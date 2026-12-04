@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { clip, fmtDate, normalizeWhitespace, parseDateBound, safeFilename, snippet, timeMs, tokenize } from "../util.js";
+import { clip, fmtDate, normalizeWhitespace, parseDateBound, safeFilename, snippet, snippetOffset, timeMs, tokenize } from "../util.js";
 
 describe("tokenize", () => {
   test("lowercases, dedupes and drops one-character terms", () => {
@@ -47,6 +47,34 @@ describe("snippet", () => {
 
   test("normalizes whitespace before windowing", () => {
     expect(snippet("a\r\nb   c", ["c"], 100)).toBe("a\nb c");
+  });
+});
+
+describe("snippetOffset", () => {
+  test("points at the first matching term in the original text", () => {
+    const text = `${"x".repeat(5000)} needle ${"y".repeat(100)} needle`;
+    expect(snippetOffset(text, ["needle"])).toBe(5001);
+  });
+
+  test("anchors on the rarest term so a common word does not hide the hit", () => {
+    const text = `${"log ".repeat(100)} quasar-04 ticket QTX-11679`;
+    expect(snippetOffset(text, ["log", "quasar-04"])).toBe(text.indexOf("quasar-04"));
+    expect(snippet(text, ["log", "quasar-04"], 80)).toContain("quasar-04");
+  });
+
+  test("breaks ties by the longer term, then earliest", () => {
+    expect(snippetOffset("alpha beta gamma", ["gamma", "beta"])).toBe(11);
+    expect(snippetOffset("alpha beta", ["beta", "alpha"])).toBe(0);
+  });
+
+  test("anchors a hyphenated identifier split by the tokenizer", () => {
+    const text = `${"quasar log ".repeat(60)} registro quasar-07 porta 16107`;
+    expect(snippetOffset(text, ["quasar", "07", "porta"])).toBe(text.indexOf("quasar-07"));
+    expect(snippet(text, ["quasar", "07", "porta"], 120)).toContain("quasar-07");
+  });
+
+  test("returns 0 when nothing matches", () => {
+    expect(snippetOffset("alpha beta", ["nope"])).toBe(0);
   });
 });
 

@@ -60,17 +60,18 @@ export async function captureLatestCompaction(
  * Memory-routing guidance, injected on every agent-loop request as its own
  * system part. It is deliberately an APPEND to the standard system prompt
  * (never a replacement), and it is scoped to THIS layer only: conversation
- * recall. It never mentions the notes layer — each plugin owns its own
- * context and its own routing (see the notes plugin's `notes-context` hook).
+ * recall. Each plugin owns its own context and its own routing.
  * (Experiment E4: a system-level rule is what makes routing memory-first.)
  */
 export const MEMORY_ROUTING_RULE =
   "Memory routing (additive; never overrides safety/correctness):\n" +
-  "- Past sessions are first-class: call memory.search (hybrid keyword + semantic; state the intent, not exact words; scope=\"all\" for machine-wide) before \"I don't know\", a guess, or re-discovering.\n" +
-  "- Past work, decisions, bugs or rationale (even without \"lembra\"/\"do you remember\"), or prior context after a compaction in this session: memory.search first — the compaction summary may be incomplete.\n" +
-  "- Named session or handoff (\"what happened in session X\", \"where did it stop\"): memory.summaries or memory.history (timeline).\n" +
-  "- Exact quotes: each memory.search hit carries its session and messageID — fetch the literal text with memory.history action=\"message\". Never open OpenCode's internal database directly; if these tools cannot answer, say what is missing.\n" +
-  "- World = live state (branch, files, services); memory = snapshot — verify before acting. The current session is authoritative.";
+  "- After a compaction, treat the summary as an index to this conversation, not as the conversation itself: use it for orientation and routine answers.\n" +
+  "- When you need a detail from the conversation that is missing from your current context, or before acting on a decision that depends on a detail you know only from the summary (an ID, name, path, port, date or constraint), go to the source: memory.search to locate it, then memory.history action=\"message\" with that messageID to read the source around the detail. A second read or a narrower query is fine; re-reading the whole conversation is not needed.\n" +
+  "- A failed lookup means \"not found yet\", not \"does not exist\": if the conversation does not contain the detail, say you could not verify it — never assert it never existed.\n" +
+  "- Past sessions are first-class: for prior work, past decisions, bugs or rationale (even without \"lembra\"/\"do you remember\"), call memory.search (hybrid keyword + semantic; state the intent, not exact words; scope=\"all\" for machine-wide) before \"I don't know\", a guess, or re-discovering.\n" +
+  "- Named session or handoff (\"what happened in session X\", \"where did it stop\"): memory.summaries, or memory.history action=\"read\" for the session timeline.\n" +
+  "- Exact quotes: each memory.search hit carries its session and messageID — fetch the literal text with memory.history action=\"message\". Never open OpenCode's internal database directly; if these tools fail, say so instead of guessing.\n" +
+  "- World = live state (branch, files, services); memory is a record of the conversation, not of the world — verify live state before acting. The current session is authoritative.";
 
 export async function onContext(
   ctx: PluginContext,
