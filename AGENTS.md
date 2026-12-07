@@ -86,6 +86,19 @@ The running OpenCode service watches the plugin; a rebuild triggers a reload.
 Confirm in `~/.local/share/opencode/log/opencode.log` (`"loading plugin" …
 plugins/memory`, no new `ERROR`/`WARN`).
 
+## Validating in the desktop
+
+The desktop + devtools is an acceptance and timing tool, not a
+logic-verification tool. The full procedure and the when-worth-it rule live in
+the parent repo (`README.md` § "Subir o OpenCode desktop para validar UI";
+`AGENTS.md` § "Validating plugin UI in the OpenCode desktop"). Worth the setup
+when the change is temporal/live or touches the plugin ↔ app-shell integration
+(panel registration, palette, slots); for summary capture, injection and
+search logic the contract tests (`test/`) prove the behavior faster. Remember:
+panels open from the command palette (`Ctrl+K`) or the side-region "+", never
+from the session "More options" menu, and synthetic CDP key events do not fire
+the app keymap.
+
 ## Git workflow (two-part)
 
 `plugins/memory` is a **git submodule** (its own repo, `opencode-memory`); the
