@@ -22,7 +22,7 @@
   "dependencies": {
     "@huggingface/transformers": "^4.3.1",
     "onnxruntime-node": "^1.30.0",
-    "opencode-shared": "github:HitalloExiled/opencode-shared#f632b655765085af78ade330281038c68a93a19f"
+    "opencode-shared": "github:HitalloExiled/opencode-shared#4d7c94468324b11f630adff2032fceed3d2f6a00"
   },
   "devDependencies": {
     "@opencode-ai/plugin": "1.17.7",
