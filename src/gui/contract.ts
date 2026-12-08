@@ -16,6 +16,14 @@ import { Schema } from "effect";
 export type Scope = "project" | "all";
 export type SearchKind = "any" | "user" | "assistant" | "summary";
 
+/** Server-process identity the panel shows: which server this plugin runs on. */
+export type ServerBlock = {
+  pid: number;
+  hostname?: string | undefined;
+  appVersion: string;
+  dbPath: string;
+};
+
 export type Status = {
   backend: string;
   error?: string | undefined;
@@ -26,6 +34,8 @@ export type Status = {
   summaries: number;
   embedModel: string;
   embedDisabled: boolean;
+  /** Which server process answered; absent on older servers. */
+  server?: ServerBlock | undefined;
 };
 
 export type SessionView = {
@@ -161,6 +171,13 @@ export const searchKindSchema = Schema.Union([
   Schema.Literal("summary"),
 ]);
 
+export const serverBlockSchema = Schema.Struct({
+  pid: Schema.Number,
+  hostname: optString,
+  appVersion: Schema.String,
+  dbPath: Schema.String,
+});
+
 export const statusSchema = Schema.Struct({
   backend: Schema.String,
   error: optString,
@@ -171,6 +188,7 @@ export const statusSchema = Schema.Struct({
   summaries: Schema.Number,
   embedModel: Schema.String,
   embedDisabled: Schema.Boolean,
+  server: Schema.optional(serverBlockSchema),
 });
 
 export const sessionViewSchema = Schema.Struct({

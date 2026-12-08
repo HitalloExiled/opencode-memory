@@ -26,7 +26,8 @@ import {
   readMessageContent,
   readPage,
 } from "../history.js";
-import { embedDisabled, embedModelName } from "../paths.js";
+import { embedDisabled, embedModelName, indexPath } from "../paths.js";
+import { hostname } from "node:os";
 import { listProjects } from "../projects.js";
 import { currentProject, resolveScopeProjectID } from "./scope.js";
 import { searchMemory } from "./search.js";
@@ -97,6 +98,12 @@ export function createRpcHandlers(ctx: Ctx, runtime: Runtime): RpcHandlers<typeo
         summaries: summaries.length,
         embedModel: embedModelName(),
         embedDisabled: embedDisabled(),
+        server: {
+          pid: process.pid,
+          hostname: hostname(),
+          appVersion: ctx.app.version,
+          dbPath: indexPath(),
+        },
       };
     },
 
