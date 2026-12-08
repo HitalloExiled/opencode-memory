@@ -11,7 +11,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { usePanel, usePlugin, type MountedSession, type Persisted } from "@opencode/plugin/gui";
-import { SHARED_CSS, ScrollNav, createScrollNav, EmptyState, EndMarker, ErrorBanner, LoadingRow, ServerChip, StatusChip, useServerIdentity, type ChipTone } from "opencode-shared/gui";
+import { SHARED_CSS, ScrollNav, createScrollNav, EmptyState, EndMarker, ErrorBanner, LoadingRow, StatusChip, type ChipTone } from "opencode-shared/gui";
 import type { ViewEntry, ViewState } from "./state";
 import {
   MemoryRpc,
@@ -74,9 +74,6 @@ export function MemoryView(props: { session: MountedSession; store: Persisted<Vi
   let attachSeq = 0;
 
   const currentSession = (): RpcSession => props.session;
-  // Which server this panel is mounted on: the routed session's server plus the
-  // server-process block its status RPC reports.
-  const serverIdentity = useServerIdentity(() => props.session.server, () => status()?.server);
   const terms = createMemo(() => termsOf(query()));
   const groups = createMemo(() => groupHitsBySession(hits()));
 
@@ -643,7 +640,6 @@ export function MemoryView(props: { session: MountedSession; store: Persisted<Vi
             <ctx.ui.Icon name="brain" size="small" />
             <h2 class="mem-title-text">{t("title")}</h2>
             <span class="mem-sub">{t("resultsCount", totalCount())}</span>
-            <ServerChip identity={serverIdentity()} class="mem-server-chip" />
           </div>
           <div class="mem-sub">{t("subtitle")}</div>
         </div>
