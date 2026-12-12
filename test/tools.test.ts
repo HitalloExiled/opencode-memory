@@ -214,10 +214,21 @@ describe("memory.index dispatch", () => {
   });
 
   test("doctor declares what it does not check", async () => {
-    const { call } = await harness();
-    const { content } = await call("index", { action: "doctor" });
-    expect(content).toContain("Checkup");
-    expect(content).toContain("Not checked:");
-    expect(content).toContain("active context");
+    // The doctor handler initializes the real embedding engine when embedding
+    // is enabled (CpuEmbedder.init -> InferenceSession.create on a ~200MB ONNX),
+    // which blows the default 5s bun timeout on this machine. The assertions
+    // below are engine-independent, so disable embedding for this test only.
+    const prev = process.env.MEMORY_EMBED_DISABLED;
+    process.env.MEMORY_EMBED_DISABLED = "1";
+    try {
+      const { call } = await harness();
+      const { content } = await call("index", { action: "doctor" });
+      expect(content).toContain("Checkup");
+      expect(content).toContain("Not checked:");
+      expect(content).toContain("active context");
+    } finally {
+      if (prev === undefined) delete process.env.MEMORY_EMBED_DISABLED;
+      else process.env.MEMORY_EMBED_DISABLED = prev;
+    }
   });
 });
