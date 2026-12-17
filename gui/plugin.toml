@@ -1,0 +1,13 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "memory"
+name = "Memory"
+version = "0.1.0"
+contract = "1.21"
+description = "Search past conversations: session listing, hybrid search, timeline and quote attachment"
+capabilities = ["server-write"]
+
+# One persisted view per routed session (the search query, the filters, the
+# open conversation). The host owns the values; this file only documents what
+# the GUI persists.
+[[stores]]
+name = "view"
