@@ -790,7 +790,7 @@ function createMemoryBody(bundle) {
             ui.pill({ text: kindLabel(message.kind), tone: kindTone(message.kind) }),
             ui.text(meta, { size: 11, color: "text-weaker" }),
         ];
-        if (message.hasTools) headChildren.push(ui.badge({ text: T("toolsHidden") }));
+        if (message.hasTools) headChildren.push(ui.badge({ key: "badge-tools", text: T("toolsHidden") }));
         return ui.col({ w: "full", gap: 6, pad: 8, radius: 6, fill: "surface-1" }, [
             ui.row({ w: "full", gap: 6, align: "center", wrap: true }, headChildren),
             ui.markdown({ source: message.text }),
