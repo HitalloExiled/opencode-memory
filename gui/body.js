@@ -469,8 +469,11 @@ function createMemoryBody(bundle) {
 
     /* ---------- render ---------- */
     function render(view) {
+        // s8: Memo wrap removed — cached node loses pointer-click focus;
+        // version stays as a reactive tracking guard only.
         const version = `${localeId()}:${sig.Version()}`;
-        return view.Memo("memory-body", version, () => buildBody(view));
+        void version;
+        return buildBody(view);
     }
 
     function snippetNode(hit, terms) {
