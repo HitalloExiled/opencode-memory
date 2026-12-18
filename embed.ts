@@ -11,8 +11,9 @@ import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import type { Runtime } from "./runtime.js";
+import type { MemoryIndex } from "./index-db.js";
 import { embedDisabled, embedModelName, embedModelsDir } from "./paths.js";
-import type { IndexDoc, VectorRow } from "./types.js";
+import type { IndexDoc, MessageKind, VectorRow } from "./types.js";
 import { clip } from "./util.js";
 
 /**
@@ -139,6 +140,44 @@ export function cosine(a: Float32Array, b: Float32Array): number {
   }
   if (na === 0 || nb === 0) return 0;
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+/** Dot product of two L2-normalized vectors; 0 on mismatched dimensions.
+ *  cosine() of normalized inputs is exactly this dot, without re-norming. */
+export function dotNormalized(a: Float32Array, b: Float32Array): number {
+  if (a.length !== b.length) return 0;
+  let dot = 0;
+  for (let i = 0; i < a.length; i++) dot += (a[i] ?? 0) * (b[i] ?? 0);
+  return dot;
+}
+
+/** Loaded vectors per document id. */
+export type VectorMap = Map<string, { kind: MessageKind; created: number; vecs: Float32Array[] }>;
+
+/** Process-wide cache of loaded vectors (key: model|project). The per-query
+ *  blob load + JS cosine over every vector was the dominant search cost;
+ *  vectors only change through embedDocs/rehome/prune, which invalidate it. */
+const vectorCache = new Map<string, { built: number; map: VectorMap }>();
+const VECTOR_CACHE_TTL_MS = 15_000;
+
+/** Drop cached vectors after any write path that changes them. */
+export function invalidateVectors(): void {
+  vectorCache.clear();
+}
+
+/** Cached loadVectors; vectors are normalized once at build time. */
+export async function loadVectorsCached(index: MemoryIndex, model: string, projectID?: string): Promise<VectorMap> {
+  const key = `${model}|${projectID ?? "*"}`;
+  const now = Date.now();
+  const hit = vectorCache.get(key);
+  if (hit && now - hit.built < VECTOR_CACHE_TTL_MS) return hit.map;
+  const loaded = await index.loadVectors(model, projectID);
+  const map: VectorMap = new Map();
+  for (const [id, entry] of loaded) {
+    map.set(id, { kind: entry.kind, created: entry.created, vecs: entry.vecs.map((vec) => normalize(vec)) });
+  }
+  vectorCache.set(key, { built: now, map });
+  return map;
 }
 
 /** Stable identity of the embedded text (sha256 hex). */
@@ -414,5 +453,6 @@ export async function embedDocs(runtime: Runtime, docs: IndexDoc[], engine?: Emb
       console.error(`[memory] embedding failed for ${doc.id}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
+  if (stats.embedded > 0 || stats.rehomed > 0) invalidateVectors();
   return stats;
 }

@@ -166,9 +166,20 @@ async function doBackfill(runtime: Runtime, projectID: string): Promise<Backfill
   return { sessions: indexedSessions, messages: indexedMessages + summaryCount, partial };
 }
 
+/** Minimum interval between project backfill scans (ms). The live hooks index
+ *  messages as they happen; backfill is lazy catch-up, so a short throttle keeps
+ *  settled searches from re-reading whole transcripts on every keystroke. */
+const BACKFILL_MIN_INTERVAL_MS = 10_000;
+
 export function backfillProject(runtime: Runtime, projectID: string): Promise<BackfillResult> {
   const existing = runtime.backfills.get(projectID);
   if (existing) return existing;
+  const now = Date.now();
+  const last = runtime.lastBackfillAt.get(projectID) ?? 0;
+  if (now - last < BACKFILL_MIN_INTERVAL_MS) {
+    return Promise.resolve({ sessions: 0, messages: 0, partial: false });
+  }
+  runtime.lastBackfillAt.set(projectID, now);
   const promise = doBackfill(runtime, projectID).finally(() => {
     runtime.backfills.delete(projectID);
   });

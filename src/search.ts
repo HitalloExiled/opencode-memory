@@ -7,7 +7,7 @@
  * that window, and only then the requested page is sliced out.
  */
 
-import { cosine, getEngine, rrfFuse } from "../embed.js";
+import { dotNormalized, getEngine, loadVectorsCached, rrfFuse } from "../embed.js";
 import { backfillProject, indexSummaryFiles } from "../indexer.js";
 import { embedDisabled } from "../paths.js";
 import type { Runtime } from "../runtime.js";
@@ -83,7 +83,8 @@ export async function searchMemory(runtime: Runtime, options: SearchMemoryOption
     } else {
       try {
         const qvec = await engine.embedText(engine.spec.queryPrefix + options.query);
-        const vectors = await runtime.index.loadVectors(
+        const vectors = await loadVectorsCached(
+          runtime.index,
           engine.model,
           options.scope === "project" ? options.projectID : undefined,
         );
@@ -93,7 +94,7 @@ export async function searchMemory(runtime: Runtime, options: SearchMemoryOption
           if (options.until !== undefined && entry.created > options.until) continue;
           let best = -Infinity;
           for (const vec of entry.vecs) {
-            const score = cosine(qvec, vec);
+            const score = dotNormalized(qvec, vec);
             if (score > best) best = score;
           }
           if (best > -Infinity) vecHits.push({ id, score: best });
