@@ -171,13 +171,17 @@ async function doBackfill(runtime: Runtime, projectID: string): Promise<Backfill
  *  settled searches from re-reading whole transcripts on every keystroke. */
 const BACKFILL_MIN_INTERVAL_MS = 10_000;
 
-export function backfillProject(runtime: Runtime, projectID: string): Promise<BackfillResult> {
+/** Project backfill with the idle throttle; `force` skips the interval for the
+ *  rebuild/reindex paths that cleared the bucket and need the refill now. */
+export function backfillProject(runtime: Runtime, projectID: string, force = false): Promise<BackfillResult> {
   const existing = runtime.backfills.get(projectID);
   if (existing) return existing;
   const now = Date.now();
-  const last = runtime.lastBackfillAt.get(projectID) ?? 0;
-  if (now - last < BACKFILL_MIN_INTERVAL_MS) {
-    return Promise.resolve({ sessions: 0, messages: 0, partial: false });
+  if (!force) {
+    const last = runtime.lastBackfillAt.get(projectID) ?? 0;
+    if (now - last < BACKFILL_MIN_INTERVAL_MS) {
+      return Promise.resolve({ sessions: 0, messages: 0, partial: false });
+    }
   }
   runtime.lastBackfillAt.set(projectID, now);
   const promise = doBackfill(runtime, projectID).finally(() => {
@@ -190,7 +194,9 @@ export function backfillProject(runtime: Runtime, projectID: string): Promise<Ba
 export async function reindexProject(runtime: Runtime, projectID: string): Promise<BackfillResult> {
   await runtime.index.clearProject(projectID);
   runtime.backfilled.delete(projectID);
-  return backfillProject(runtime, projectID);
+  // Reindex cleared the bucket: the throttle must not swallow the scan that
+  // refills it (force bypasses the interval, not the in-flight dedupe).
+  return backfillProject(runtime, projectID, true);
 }
 
 export async function indexAllSummaries(runtime: Runtime): Promise<number> {
@@ -250,7 +256,7 @@ export async function indexAllProjects(
     for (;;) {
       const projectID = queue.shift();
       if (projectID === undefined) break;
-      const result = await backfillProject(runtime, projectID);
+      const result = await backfillProject(runtime, projectID, options.rebuild === true);
       projects.push({ projectID, sessions: result.sessions, messages: result.messages, partial: result.partial });
     }
   };
