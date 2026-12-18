@@ -655,7 +655,7 @@ function createMemoryBody(bundle) {
                     gap: 6,
                     version: `${localeId()}:${sig.Version()}`,
                     rowKey: (index) => rows[index].key,
-                    renderRow: (index) => rows[index].node,
+                    renderRow: (index) => rows[index].build(),
                     onVisibleRows: view.Handler((event) => {
                         if (event.last >= rows.length - 1) loadMoreList();
                     }),
@@ -685,33 +685,37 @@ function createMemoryBody(bundle) {
     }
 
     function buildListRows(view, q, groups, terms) {
+        // virtualList renders rows in a later pass: nodes built here would come
+        // from an earlier render and the host refuses them ("can't be reused").
+        // Rows carry builders; renderRow calls them so every node is built in
+        // its own pass.
         const rows = [];
         if (q) {
-            rows.push({ key: "section", node: ui.text(T("resultsCount", { count: groups.length }), { size: 11, weight: "medium", color: "text-weak", pt: 6 }) });
+            rows.push({ key: "section", build: () => ui.text(T("resultsCount", { count: groups.length }), { size: 11, weight: "medium", color: "text-weak", pt: 6 }) });
             if (!loading && groups.length === 0) {
-                rows.push({ key: "empty", node: emptyNode("brain", T("searchEmpty"), T("searchHint")) });
+                rows.push({ key: "empty", build: () => emptyNode("brain", T("searchEmpty"), T("searchHint")) });
             }
             for (const group of groups) {
-                rows.push({ key: `group:${group.sessionID}`, node: groupRow(view, group) });
+                rows.push({ key: `group:${group.sessionID}`, build: () => groupRow(view, group) });
                 for (const hit of group.hits) {
-                    rows.push({ key: `hit:${hit.id}`, node: hitRow(view, hit, group, terms) });
+                    rows.push({ key: `hit:${hit.id}`, build: () => hitRow(view, hit, group, terms) });
                 }
                 if (group.total > group.hits.length) {
                     rows.push({
                         key: `more:${group.sessionID}`,
-                        node: ui.text(T("moreMatches", { count: group.total - group.hits.length }), { size: 12, color: "text-weaker" }),
+                        build: () => ui.text(T("moreMatches", { count: group.total - group.hits.length }), { size: 12, color: "text-weaker" }),
                     });
                 }
             }
-            if (searchPartial) rows.push({ key: "partial", node: ui.text(T("partial"), { size: 12, color: "text-weak", wrap: true }) });
-            if (vectorNote) rows.push({ key: "vector", node: ui.text(vectorNote, { size: 12, color: "text-weak", wrap: true }) });
+            if (searchPartial) rows.push({ key: "partial", build: () => ui.text(T("partial"), { size: 12, color: "text-weak", wrap: true }) });
+            if (vectorNote) rows.push({ key: "vector", build: () => ui.text(vectorNote, { size: 12, color: "text-weak", wrap: true }) });
         } else {
-            rows.push({ key: "section", node: ui.text(T("recentTitle"), { size: 11, weight: "medium", color: "text-weak", pt: 6 }) });
+            rows.push({ key: "section", build: () => ui.text(T("recentTitle"), { size: 11, weight: "medium", color: "text-weak", pt: 6 }) });
             if (!loading && sessions.length === 0) {
-                rows.push({ key: "empty", node: emptyNode("brain", T("recentEmpty"), null) });
+                rows.push({ key: "empty", build: () => emptyNode("brain", T("recentEmpty"), null) });
             }
             for (const session of sessions) {
-                rows.push({ key: `session:${session.id}`, node: sessionRow(view, session) });
+                rows.push({ key: `session:${session.id}`, build: () => sessionRow(view, session) });
             }
         }
         return rows;
