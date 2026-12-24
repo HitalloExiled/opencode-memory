@@ -9,8 +9,8 @@
 
 import { Plugin } from "@opencode/plugin";
 import { registerCommands } from "./commands.js";
-import { MemoryRpc } from "./src/gui/contract.js";
-import { createRpcHandlers } from "./src/rpc.js";
+import { MemoryRpc } from "./src/server/contract.js";
+import { createRpcHandlers } from "./src/server/rpc.js";
 import { openIndex } from "./index-db.js";
 import { onCompaction, onContext } from "./inject.js";
 import { createRuntime } from "./runtime.js";

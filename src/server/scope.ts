@@ -6,10 +6,10 @@
  * physically belongs to, so both paths must resolve it the same way.
  */
 
-import type { PluginContext } from "../context.js";
-import { getSessionInfo } from "../history.js";
-import { listProjects, projectForDirectory, resolveProjectID } from "../projects.js";
-import type { SessionInfoLike } from "../types.js";
+import type { PluginContext } from "../../context.js";
+import { getSessionInfo } from "../../history.js";
+import { listProjects, projectForDirectory, resolveProjectID } from "../../projects.js";
+import type { SessionInfoLike } from "../../types.js";
 
 export interface CurrentProject {
   info: SessionInfoLike;

@@ -1,10 +1,12 @@
 /**
- * Pure view helpers for the Memory panel: grouping, highlighting and the
- * exact quote text that is attached to the composer. Kept free of Solid and
- * host APIs so they can be unit-tested.
+ * Pure view helpers for the Memory panel: grouping, highlighting and the exact
+ * quote text that is attached to the composer. Kept free of Solid and host APIs
+ * so they can be unit-tested. `HitView` is ambient (types.d.ts).
+ *
+ * i18n: the Psychoscript `I18n.T` uses named `{{arg}}` placeholders (the locales
+ * in `gui/locales/`), so `t(key, args)` receives an object of named args — not
+ * the legacy positional `{0}` form.
  */
-
-import type { HitView } from "./contract.js";
 
 export interface SessionGroup {
   sessionID: string;
@@ -16,6 +18,9 @@ export interface SessionGroup {
   /** Total matches in this session across the loaded pages. */
   total: number;
 }
+
+/** The localized-string function the helpers receive (`I18n.T`, named args). */
+export type Translate = (key: string, args?: Record<string, unknown>) => string;
 
 /** Group ranked hits by session, preserving first-appearance order. */
 export function groupHitsBySession(hits: readonly HitView[], maxSnippets = 3): SessionGroup[] {
@@ -78,10 +83,8 @@ export function highlightParts(text: string, terms: readonly string[]): Highligh
     .filter((part) => part.text.length > 0);
 }
 
-export type Translate = (key: string, ...args: unknown[]) => string;
-
 export function formatCharsRange(start: number, end: number, total: number, t: Translate): string {
-  return t("quote.chars", start, end, total);
+  return t("quote.chars", { start, end, total });
 }
 
 function isoDate(ms: number, t: Translate): string {
@@ -111,16 +114,23 @@ export interface QuoteInput {
 
 /**
  * The text attached to the composer. It always carries the total size and the
- * offset of the slice, plus the exact tool call the agent can use to read
- * around the occurrence. Every label comes from the panel's translation table.
+ * offset of the slice, plus the exact tool call the agent can use to read around
+ * the occurrence. Every label comes from the panel's translation table (named
+ * args: quote.range takes {range, offset, size, limit}, quote.chars {start, end,
+ * total}, quote.occurrence {query}).
  */
 export function buildQuote(input: QuoteInput, t: Translate): string {
   const title = input.title?.trim() || input.sessionID;
-  const occurrence = input.query?.trim() ? ` · ${t("quote.occurrence", input.query.trim())}` : "";
+  const occurrence = input.query?.trim() ? ` · ${t("quote.occurrence", { query: input.query.trim() })}` : "";
   const selected = input.selected ? ` ${t("quote.selected")}` : "";
   const header = [
     `[${t("quote.tag")}] ${title} · ${t("quote.session")} ${input.sessionID} · ${t("quote.message")} ${input.messageID} · ${input.kind} · ${isoDate(input.created, t)}${occurrence}${selected}`,
-    t("quote.range", formatCharsRange(input.start, input.end, input.total, t), input.offset, input.length, input.limit),
+    t("quote.range", {
+      range: formatCharsRange(input.start, input.end, input.total, t),
+      offset: input.offset,
+      size: input.length,
+      limit: input.limit,
+    }),
     `${t("quote.around")} memory.history action="message" sessionID="${input.sessionID}" messageID="${input.messageID}" charOffset=${input.start} charLimit=${input.limit}`,
   ];
   return `${header.join("\n")}\n\n${input.text}`;

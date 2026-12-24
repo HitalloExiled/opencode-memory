@@ -6,7 +6,7 @@
  * session-history access also serves the panel.
  */
 
-import type { PluginContext } from "../context.js";
+import type { PluginContext } from "../../context.js";
 import type { RpcHandlers } from "@opencode/plugin/promise/rpc";
 import {
   QUOTE_CHARS_DEFAULT,
@@ -19,22 +19,22 @@ import {
   type Status,
   type TimelineResult,
   MemoryRpc,
-} from "./gui/contract.js";
+} from "./contract.js";
 import {
   listSessions,
   messageToView,
   readMessageContent,
   readPage,
-} from "../history.js";
-import { embedDisabled, embedModelName, indexPath } from "../paths.js";
+} from "../../history.js";
+import { embedDisabled, embedModelName, indexPath } from "../../paths.js";
 import { hostname } from "node:os";
-import { listProjects } from "../projects.js";
+import { listProjects } from "../../projects.js";
 import { currentProject, resolveScopeProjectID } from "./scope.js";
 import { searchMemory } from "./search.js";
-import { listAllSummaries, listSummaries } from "../summaries.js";
-import type { Runtime } from "../runtime.js";
-import type { MessageKind, SearchHit } from "../types.js";
-import { timeMs } from "../util.js";
+import { listAllSummaries, listSummaries } from "../../summaries.js";
+import type { Runtime } from "../../runtime.js";
+import type { MessageKind, SearchHit } from "../../types.js";
+import { timeMs } from "../../util.js";
 
 type Ctx = PluginContext;
 

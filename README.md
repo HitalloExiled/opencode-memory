@@ -175,7 +175,7 @@ Build da GUI:
 
 ```bash
 npm run typecheck:gui
-npm run gui:build      # dist/gui-experimental.cjs
+npm run gui:build      # esbuild → gui/dist/init.js (bundle CJS único)
 ```
 
 ## Comandos
@@ -217,10 +217,10 @@ Para desativar sem remover nada, apague o link
 
 ```bash
 npm install --legacy-peer-deps
-npm run typecheck       # tsc --noEmit (tools + RPC)
-npm run typecheck:gui   # tsc -p tsconfig.gui.json (Solid JSX)
-npm run gui:build       # vite build -> dist/gui-experimental.cjs
-npm test                # bun test test/
+bun run typecheck       # tsc --noEmit (root *.ts + src/server/**)
+bun run typecheck:gui   # tsc -p src/gui/tsconfig.json --noEmit (src/gui/**)
+bun run gui:build       # esbuild → gui/dist/init.js
+bun test test
 ```
 
 Os testes rodam com a engine de embedding desligada (nenhum download de pesos
