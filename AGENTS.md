@@ -15,7 +15,9 @@ Read `README.md` for product docs (PT-BR).
   maintenance (`memory.index`). Long messages are indexed as overlapping
   chunks (4,000/400 by default) and deduped to one hit per message with an
   absolute `charOffset`; the vector layer covers only the document head.
-- **GUI** — a SolidJS side panel (`./gui-experimental`).
+- **GUI** — a Psychoscript side panel (`./gui-experimental`): a single CJS bundle
+  (`gui/dist/init.js`) built by **esbuild** from `src/gui/*.ts`; the window reads
+  past conversations over the server's `opencode.memory` RPC and never opens the DB.
 
 Data lives under `~/.local/share/opencode/`; nothing is written inside the
 repo. There is no external CLI and no daemon.
@@ -23,11 +25,30 @@ repo. There is no external CLI and no daemon.
 ## Repo layout
 
 ```
-index.ts                 plugin entry (tools, injection, service)
+index.ts                 plugin entry (tools, injection, RPC service)
 tools.ts                 memory.* tool definitions
-src/                     GUI source (SolidJS + RPC)
+<root *.ts>              server modules: commands, inject, runtime, storage,
+                         index-db, embed, indexer, summaries, service, context, …
+src/server/              server code — consumed by Bun as TypeScript (no build)
+  contract.ts            the opencode.memory RPC contract (types + Schema)
+  rpc.ts                 server RPC handlers
+  scope.ts               project scoping
+  search.ts              search formatting/helpers
+src/gui/                 GUI TypeScript SOURCES — esbuild compiles; the loader
+                         never sees these (outside the psychoscript folder)
+  init.ts                ./gui-experimental entry → defineWindow (ESM + module.exports)
+  body.ts                the side-panel UI (search, sessions, timeline, quote)
+  rpc.ts                 Server.RpcAsync client (rpcId opencode.memory)
+  filters.ts             pure grouping/highlight/quote helpers (no host deps)
+  types.d.ts             ambient contract declarations
+  tsconfig.json          typecheck:gui config (module Preserve + Bundler)
+  package.json           { "type": "commonjs" } — esbuild classifies the GUI as CJS
+gui/                     Psychoscript folder — the loader sees ONLY this
+  plugin.toml            manifest (contract 1.21, entry dist/init.js)
+  dist/init.js           BUILT CJS bundle (gitignored) — the only JS the loader loads
+  locales/br.json        PT-BR copy
+  locales/en.json        EN-US copy (fallback)
 test/                    bun tests
-dist/gui-experimental.cjs  BUILT GUI artifact (gitignored)
 ```
 
 ## Hard rules (do not violate)
@@ -49,42 +70,69 @@ dist/gui-experimental.cjs  BUILT GUI artifact (gitignored)
   sentence first; parameter descriptions stay ≤6 words. `test/tools.test.ts`
   enforces both.
 
-## GUI guideline (shared kit)
+## GUI contract (Psychoscript)
 
-The visual and behavioral contract for the side panels is
-[docs/gui-guideline.md](https://github.com/HitalloExiled/opencode-tools/blob/main/docs/gui-guideline.md).
-GUI code used by more than one plugin lives in
-`opencode-shared/gui` (the parent's `shared/` submodule, linked
-into `node_modules` by `setup.sh`) — never copy it into this repo.
+The GUI sources are **ESM** (`src/gui/*.ts`) with typed named imports, bundled by
+esbuild into the single CJS `gui/dist/init.js` the Psychoscript VM loads. The entry
+keeps the contract shape — it ends with `module.exports = defineWindow(...)`: the
+host reads `module.exports` directly (`verify_module_half` reads
+`module.exports.__half`, with no `.default` unwrap — an `export default` entry
+breaks the load). Host modules are named imports (external in the bundle → bare
+`require`, no interop wrapper). The view/input types are ambient
+(`src/gui/types.d.ts` + `@opencode/plugin/gui-experimental/opencode.d.ts`), mirrored
+from the server contract so the bundle stays self-contained — the GUI never imports
+`src/server/contract.ts` (it pulls `effect` + `@opencode/schema`, which the VM lacks).
+
+The panel is registered with `ctx.AddCommand` (palette, `mod+shift+m`) +
+`ctx.AddPanel` (the side tab and the `+` launcher). The window talks to the server
+plugin's RPC (`opencode.memory`) with the routed session's server; it never opens
+`index.db` or the OpenCode database. Scrolling uses `ui.virtualList` windowing +
+`onVisibleRows` infinite scroll (no ScrollNav — the contract has no DOM access).
 
 Non-negotiables:
 
-- only theme tokens (`--v2-*`); status via `--v2-state-*`; no raw hex.
-- controls from `ctx.ui.*`; never a text action in a raw `<button>`.
-- one scroll container per panel with the shared `ScrollNav` (infinite scroll,
-  to-top/to-bottom, Home/End/PageUp/PageDown).
-- every visible string in `src/gui/i18n.ts` (PT-BR + EN-US).
-- shared `EmptyState`, `ErrorBanner`, `LoadingRow`, `EndMarker` and
-  `StatusChip` instead of local copies.
+- only theme tokens (`Color` semantic tokens); no raw hex.
+- controls from the named `ui.*` imports; never a text action in a raw element.
+- every visible string in `gui/locales/br.json` + `gui/locales/en.json` (PT-BR +
+  EN-US fallback), read through `I18n.T` with named `{{arg}}` placeholders.
 
 ## Build / typecheck / test
 
+Run from the plugin directory (`plugins/memory/`):
+
 ```bash
-npm install --legacy-peer-deps
-npm run typecheck       # tsc --noEmit (tools + RPC)
-npm run typecheck:gui   # tsc -p tsconfig.gui.json (Solid JSX)
-npm run gui:build       # vite build -> dist/gui-experimental.cjs
-npm test                # bun test test/
+npm install --legacy-peer-deps   # once
+bun run typecheck                # tsc --noEmit → root *.ts + src/server/**
+bun run typecheck:gui            # tsc -p src/gui/tsconfig.json --noEmit → src/gui/**
+bun run gui:build                # esbuild bundle → gui/dist/init.js (single CJS file)
+bun test test
 ```
 
-After editing `src/**` (GUI), run `npm run gui:build`: the app loads
-`dist/gui-experimental.cjs`, not the TypeScript source.
+`gui:build` runs `rm -rf gui/dist && esbuild src/gui/init.ts --bundle --platform=node
+--format=cjs --target=es2022 --outfile=gui/dist/init.js --external:@opencode/plugin
+--external:@opencode/ui --log-level=warning`. esbuild is the only GUI compiler —
+there is no `tsc` emit and no vite. The plugin tsconfig `include`s the root `*.ts`
+and `src/server/**` only — the server typecheck must not pull the GUI sources, which
+need the contract ambient declarations. `src/gui/package.json` (`{ "type":
+"commonjs" }`) makes esbuild classify the GUI sources as CJS so `module.exports` is
+the real global.
 
-## Hot reload
+## Hot reload (the dev loop)
 
-The running OpenCode service watches the plugin; a rebuild triggers a reload.
-Confirm in `~/.local/share/opencode/log/opencode.log` (`"loading plugin" …
-plugins/memory`, no new `ERROR`/`WARN`).
+The running OpenCode service watches this plugin. The GUI sources live in `src/gui/`,
+OUTSIDE the psychoscript folder (`gui/`), so editing them does NOT trigger a reload —
+only the rebuilt bundle (`gui/dist/init.js`) does. The loop:
+
+```
+edit src/gui/*.ts  →  bun run typecheck:gui  →  bun run gui:build  →  service reloads the bundle
+```
+
+Confirm in `~/.local/share/opencode/log/opencode.log`:
+- `"loading plugin" ... plugins/memory` = reloaded OK.
+- Any `level=ERROR`/`WARN` after the rebuild = something broke — read it.
+
+The server half (`index.ts`/root `*.ts`/`src/server/**`) needs a service restart to
+pick up changes.
 
 ## Validating in the desktop
 

@@ -7,12 +7,12 @@
  * that window, and only then the requested page is sliced out.
  */
 
-import { dotNormalized, getEngine, loadVectorsCached, rrfFuse } from "../embed.js";
-import { backfillProject, indexSummaryFiles } from "../indexer.js";
-import { embedDisabled } from "../paths.js";
-import type { Runtime } from "../runtime.js";
-import type { MessageKind, SearchHit } from "../types.js";
-import { fmtDate, normalizeWhitespace, snippet, snippetOffset, tokenize } from "../util.js";
+import { dotNormalized, getEngine, loadVectorsCached, rrfFuse } from "../../embed.js";
+import { backfillProject, indexSummaryFiles } from "../../indexer.js";
+import { embedDisabled } from "../../paths.js";
+import type { Runtime } from "../../runtime.js";
+import type { MessageKind, SearchHit } from "../../types.js";
+import { fmtDate, normalizeWhitespace, snippet, snippetOffset, tokenize } from "../../util.js";
 
 export interface SearchMemoryOptions {
   projectID?: string | undefined;

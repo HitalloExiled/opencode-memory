@@ -6,8 +6,8 @@ import type { MessageKind } from "./types.js";
 import { embedDocs, getEngine } from "./embed.js";
 import { embedDisabled, embedModelName } from "./paths.js";
 import { indexAllProjects, reindexProject } from "./indexer.js";
-import { currentProject } from "./src/scope.js";
-import { formatSearchHits, searchMemory } from "./src/search.js";
+import { currentProject } from "./src/server/scope.js";
+import { formatSearchHits, searchMemory } from "./src/server/search.js";
 import {
   findSummary,
   formatBrief,

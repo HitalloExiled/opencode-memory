@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import type { Runtime } from "../runtime.js";
-import { formatSearchHits, searchMemory } from "../src/search.js";
+import { formatSearchHits, searchMemory } from "../src/server/search.js";
 import type { SearchHit } from "../types.js";
 
 const docs: SearchHit[] = [1, 2, 3, 4].map((n) => ({
