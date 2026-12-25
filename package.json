@@ -1,6 +1,6 @@
 {
   "name": "opencode-memory",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "Local memory plugin for OpenCode: compaction summaries, context injection, hybrid search (FTS5 + local CPU embeddings) over past sessions, and a Psychoscript side-panel GUI (./gui-experimental).",

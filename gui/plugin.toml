@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "memory"
 name = "Memory"
-version = "0.1.0"
+version = "2.0.0"
 contract = "1.21"
 # The GUI is TypeScript (src/gui/*.ts) bundled by esbuild into gui/dist/init.js
 # (gitignored); `entry` is relative to this folder, so it points at dist/init.js.
