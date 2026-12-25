@@ -1,22 +1,19 @@
 {
   "name": "opencode-memory",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Local memory plugin for OpenCode: compaction summaries, context injection, hybrid search (FTS5 + local CPU embeddings) over past sessions, and a SolidJS side-panel GUI (./gui-experimental).",
+  "description": "Local memory plugin for OpenCode: compaction summaries, context injection, hybrid search (FTS5 + local CPU embeddings) over past sessions, and a Psychoscript side-panel GUI (./gui-experimental).",
   "exports": {
     ".": {
       "import": "./index.ts"
     },
-    "./gui-experimental": {
-      "import": "./dist/gui-experimental.cjs"
-    }
+    "./gui-experimental": "./gui/plugin.toml"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "typecheck:gui": "tsc --noEmit -p tsconfig.gui.json",
-    "gui:build": "vite build",
-    "gui:watch": "vite --watch",
+    "typecheck:gui": "tsc -p src/gui/tsconfig.json --noEmit",
+    "gui:build": "rm -rf gui/dist && esbuild src/gui/init.ts --bundle --platform=node --format=cjs --target=es2022 --outfile=gui/dist/init.js --external:@opencode/plugin --external:@opencode/ui --log-level=warning",
     "test": "bun test test"
   },
   "dependencies": {
@@ -25,17 +22,12 @@
     "opencode-shared": "github:HitalloExiled/opencode-shared#1c438493aad3f9eeb0b494e1a149b3bfe8ac07f1"
   },
   "devDependencies": {
-    "@opencode-ai/plugin": "1.17.7",
-    "@opencode/client": "2.2.0",
-    "@opencode/plugin": "2.2.0",
-    "@opencode/schema": "2.2.0",
+    "@opencode/plugin": "2.6.1",
+    "@opencode/schema": "2.6.1",
     "@types/bun": "1.3.3",
     "@types/node": "24.12.2",
     "effect": "4.0.1",
-    "sass": "1.83.4",
-    "solid-js": "1.9.18",
-    "typescript": "5.8.2",
-    "vite": "5.4.17",
-    "vite-plugin-solid": "2.11.15"
+    "esbuild": "^0.28.2",
+    "typescript": "6.0.3"
   }
 }

@@ -1,0 +1,16 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "memory"
+name = "Memory"
+version = "2.0.0"
+contract = "1.21"
+# The GUI is TypeScript (src/gui/*.ts) bundled by esbuild into gui/dist/init.js
+# (gitignored); `entry` is relative to this folder, so it points at dist/init.js.
+entry = "dist/init.js"
+description = "Search past conversations: session listing, hybrid search, timeline and quote attachment"
+capabilities = ["server-write"]
+
+# One persisted view per routed session (the search query, the filters, the
+# open conversation). The host owns the values; this file only documents what
+# the GUI persists.
+[[stores]]
+name = "view"

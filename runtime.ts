@@ -15,6 +15,7 @@ export interface Runtime {
   readonly pendingCompactions: Set<string>;
   readonly sessions: Map<string, SessionRuntime>;
   readonly backfills: Map<string, Promise<{ sessions: number; messages: number; partial: boolean }>>;
+  readonly lastBackfillAt: Map<string, number>;
   readonly backfilled: Set<string>;
 }
 
@@ -25,6 +26,7 @@ export function createRuntime(ctx: PluginContext, index: MemoryIndex): Runtime {
     pendingCompactions: new Set(),
     sessions: new Map(),
     backfills: new Map(),
+    lastBackfillAt: new Map(),
     backfilled: new Set(),
   };
 }

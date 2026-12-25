@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { Schema } from "effect";
-import { statusSchema } from "../src/gui/contract";
+import { statusSchema } from "../src/server/contract";
 
 const statusStandard = Schema.toStandardSchemaV1(statusSchema);
 const validate = (value: unknown) => statusStandard["~standard"].validate(value);

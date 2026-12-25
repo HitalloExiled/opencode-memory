@@ -1,27 +1,82 @@
+/**
+ * Tests for the pure view helpers (src/gui/filters.ts).
+ *
+ * The module is ESM (esbuild bundles it into the GUI). The test reaches it
+ * through `require` so the server-side typecheck — which lacks the Psychoscript
+ * ambient declarations — never pulls in the GUI sources; the shapes are
+ * mirrored locally.
+ */
+
 import { describe, expect, test } from "bun:test";
 
-import type { HitView } from "../src/gui/contract.js";
-import {
-  buildQuote,
-  groupHitsBySession,
-  highlightParts,
-  mergeHits,
-  termsOf,
-} from "../src/gui/filters.js";
+interface HitView {
+  id: string;
+  sessionID: string;
+  projectID: string;
+  messageID?: string | undefined;
+  kind: string;
+  created: number;
+  title?: string | undefined;
+  agent?: string | undefined;
+  model?: string | undefined;
+  snippet: string;
+  via?: string | undefined;
+}
 
-const quoteLabels = (key: string, ...args: unknown[]): string => {
+interface SessionGroup {
+  sessionID: string;
+  projectID: string;
+  title?: string | undefined;
+  updated: number;
+  hits: HitView[];
+  total: number;
+}
+
+interface HighlightPart {
+  text: string;
+  match: boolean;
+}
+
+interface QuoteInput {
+  sessionID: string;
+  messageID: string;
+  title?: string | undefined;
+  kind: string;
+  created: number;
+  text: string;
+  total: number;
+  offset: number;
+  length: number;
+  start: number;
+  end: number;
+  limit: number;
+  query?: string | undefined;
+  selected?: boolean | undefined;
+}
+
+const { buildQuote, groupHitsBySession, highlightParts, mergeHits, termsOf } = require("../src/gui/filters") as {
+  groupHitsBySession(hits: readonly HitView[], maxSnippets?: number): SessionGroup[];
+  termsOf(query: string): string[];
+  mergeHits(previous: readonly HitView[], next: readonly HitView[]): HitView[];
+  highlightParts(text: string, terms: readonly string[]): HighlightPart[];
+  buildQuote(input: QuoteInput, t: (key: string, args?: Record<string, unknown>) => string): string;
+};
+
+// The Psychoscript I18n uses named {{arg}} placeholders; the fake translation
+// table mirrors that so the helpers' named-arg calls resolve like the locales.
+const quoteLabels = (key: string, args?: Record<string, unknown>): string => {
   const table: Record<string, string> = {
     "quote.tag": "memória",
     "quote.session": "sessão",
     "quote.message": "mensagem",
-    "quote.occurrence": 'ocorrência de "{0}"',
+    "quote.occurrence": 'ocorrência de "{{query}}"',
     "quote.selected": "(trecho selecionado)",
-    "quote.range": "Trecho: {0} (offset {1}, tamanho {2}; truncado em {3}).",
-    "quote.chars": "chars {0}–{1} de {2}",
+    "quote.range": "Trecho: {{range}} (offset {{offset}}, tamanho {{size}}; truncado em {{limit}}).",
+    "quote.chars": "chars {{start}}–{{end}} de {{total}}",
     "quote.around": "Para consultar em torno da ocorrência:",
     "quote.unknownDate": "data desconhecida",
   };
-  return (table[key] ?? key).replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)] ?? ""));
+  return (table[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(args?.[name] ?? ""));
 };
 
 const hit = (overrides: Partial<HitView> & Pick<HitView, "id" | "sessionID">): HitView => ({
@@ -83,21 +138,24 @@ describe("termsOf / highlightParts", () => {
 
 describe("buildQuote", () => {
   test("reports the total size, offset and the tool hint", () => {
-    const text = buildQuote({
-      sessionID: "ses_1",
-      messageID: "msg_1",
-      title: "A conversation",
-      kind: "assistant",
-      created: Date.UTC(2026, 0, 2, 3, 4),
-      text: "the slice",
-      total: 9000,
-      offset: 4000,
-      length: 2000,
-      start: 4000,
-      end: 6000,
-      limit: 2000,
-      query: "needle",
-    }, quoteLabels);
+    const text = buildQuote(
+      {
+        sessionID: "ses_1",
+        messageID: "msg_1",
+        title: "A conversation",
+        kind: "assistant",
+        created: Date.UTC(2026, 0, 2, 3, 4),
+        text: "the slice",
+        total: 9000,
+        offset: 4000,
+        length: 2000,
+        start: 4000,
+        end: 6000,
+        limit: 2000,
+        query: "needle",
+      },
+      quoteLabels,
+    );
     expect(text).toContain("[memória] A conversation · sessão ses_1 · mensagem msg_1 · assistant");
     expect(text).toContain("2026-01-02 03:04Z");
     expect(text).toContain('ocorrência de "needle"');
